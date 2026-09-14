@@ -1,0 +1,102 @@
+import streamlit as st
+import pandas as pd
+
+st.set_page_config(page_title="GPA & CGPA Calculator v2.0", page_icon="🎓", layout="centered")
+
+st.title("🎓 GPA & CGPA Calculator")
+st.caption("Version 2.0")
+st.write("Enter your previous academic record and current semester courses to calculate your GPA and CGPA.")
+
+grade_points = {
+    "A+": 4.0, "A": 4.0, "A-": 3.7,
+    "B+": 3.3, "B": 3.0, "B-": 2.7,
+    "C+": 2.3, "C": 2.0, "C-": 1.7,
+    "D+": 1.3, "D": 1.0, "F": 0.0
+}
+
+# ---- Sidebar: Grade scale reference ----
+with st.sidebar:
+    st.header("Grade Scale Reference")
+    scale_df = pd.DataFrame(list(grade_points.items()), columns=["Grade", "Points"])
+    st.dataframe(scale_df, hide_index=True, use_container_width=True)
+
+# ---- Previous academic record ----
+st.header("Previous Academic Record")
+col1, col2 = st.columns(2)
+with col1:
+    previous_gpa = st.number_input("Previous GPA (0 if none)", min_value=0.0, max_value=4.0, value=0.0, step=0.01)
+with col2:
+    previous_credit_hours = st.number_input("Previous Total Credit Hours (0 if none)", min_value=0.0, value=0.0, step=1.0)
+
+# ---- Current semester courses ----
+st.header("Current Semester Courses")
+num_courses = st.number_input("Number of courses this semester", min_value=1, max_value=20, value=5, step=1)
+
+courses = []
+for i in range(1, num_courses + 1):
+    st.subheader(f"Course {i}")
+    c1, c2, c3 = st.columns([2, 1, 1])
+    with c1:
+        course_name = st.text_input(f"Course name (optional)", value=f"Course {i}", key=f"name_{i}")
+    with c2:
+        credit_hours = st.number_input("Credit hours", min_value=0.0, value=3.0, step=1.0, key=f"ch_{i}")
+    with c3:
+        grade = st.selectbox("Grade", list(grade_points.keys()), key=f"grade_{i}")
+    courses.append((course_name, credit_hours, grade))
+
+# ---- Buttons ----
+b1, b2 = st.columns(2)
+calculate = b1.button("Calculate GPA & CGPA", type="primary", use_container_width=True)
+reset = b2.button("Reset", use_container_width=True)
+
+if reset:
+    st.rerun()
+
+# ---- Calculate ----
+if calculate:
+    total_quality_points = 0.0
+    total_credit_hours = 0.0
+    rows = []
+
+    for name, credit_hours, grade in courses:
+        quality_points = grade_points[grade] * credit_hours
+        total_quality_points += quality_points
+        total_credit_hours += credit_hours
+        rows.append({
+            "Course": name,
+            "Credit Hours": credit_hours,
+            "Grade": grade,
+            "Quality Points": round(quality_points, 2)
+        })
+
+    # Current semester GPA
+    semester_gpa = total_quality_points / total_credit_hours if total_credit_hours > 0 else 0
+
+    # Cumulative GPA (CGPA)
+    previous_quality_points = previous_gpa * previous_credit_hours
+    cumulative_quality_points = previous_quality_points + total_quality_points
+    cumulative_credit_hours = previous_credit_hours + total_credit_hours
+    cgpa = cumulative_quality_points / cumulative_credit_hours if cumulative_credit_hours > 0 else 0
+
+    # ---- Results ----
+    st.header("📊 Results")
+    r1, r2 = st.columns(2)
+    with r1:
+        st.metric("Current Semester GPA", f"{semester_gpa:.2f}")
+        st.metric("Total Credit Hours (this semester)", f"{total_credit_hours:.1f}")
+    with r2:
+        st.metric("Cumulative GPA (CGPA)", f"{cgpa:.2f}")
+        st.metric("Total Cumulative Credit Hours", f"{cumulative_credit_hours:.1f}")
+
+    st.subheader("Course Breakdown")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
+    # ---- Simple progress/status message ----
+    if cgpa >= 3.5:
+        st.success("Excellent standing! 🌟")
+    elif cgpa >= 3.0:
+        st.info("Good standing. Keep it up!")
+    elif cgpa >= 2.0:
+        st.warning("Satisfactory — there's room to improve.")
+    else:
+        st.error("Below satisfactory — consider seeking academic support.")
